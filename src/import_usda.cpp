@@ -55,6 +55,9 @@ int main(int argc, char** argv) {
         }
         if (r.skipped_no_energy) std::cout << "Skipped " << r.skipped_no_energy << " foods with no calorie value.\n";
         if (r.skipped_bad_value) std::cout << "Skipped " << r.skipped_bad_value << " foods with an invalid amount.\n";
+        if (r.skipped_implausible)
+            std::cout << "Skipped " << r.skipped_implausible
+                      << " foods with impossible values per 100 g (data-entry errors in the source).\n";
         std::cout << (r.checked_units ? "Checked nutrient units against nutrient.csv.\n"
                                       : "nutrient.csv not found; units were not checked.\n");
         if (r.foods.empty()) {

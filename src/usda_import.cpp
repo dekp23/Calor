@@ -121,6 +121,22 @@ std::string sourceLabel(const std::string& type) {
     return "USDA " + type;
 }
 
+// Physical limits per 100 g of food. Data-entry errors in branded labels
+// (for example 50,000 g of sugar) are skipped instead of imported.
+//   energy: pure fat is 900 kcal per 100 g; 950 allows for rounding
+//   any gram amount: at most 100 g in 100 g (101 for rounding)
+//   sodium: table salt is about 38,800 mg per 100 g; 40,000 allows rounding
+bool plausiblePer100g(const Nutrients& n) {
+    if (n[0] > 950) return false;
+    for (std::size_t j = 0; j < kNumNutrients; ++j) {
+        const std::string unit = kNutrients[j].unit;
+        if (unit == "g" && n[j] > 101) return false;
+        if (unit == "mg" && n[j] > 40000) return false;
+        if (unit == "ml" && n[j] > 101) return false;  // water, stored 1 g = 1 ml
+    }
+    return true;
+}
+
 bool iequals(const std::string& a, const std::string& b) {
     if (a.size() != b.size()) return false;
     for (std::size_t i = 0; i < a.size(); ++i)
@@ -313,6 +329,7 @@ UsdaResult readUsda(const std::string& dir, const UsdaOptions& opts) {
             f.per_serving[j] = v;
         }
         if (!hasEnergy) { ++res.skipped_no_energy; continue; }
+        if (!plausiblePer100g(f.per_serving)) { ++res.skipped_implausible; continue; }
         ++res.by_type[p.type];
         res.foods.push_back(std::move(f));
     }

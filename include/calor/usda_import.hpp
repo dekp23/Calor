@@ -28,6 +28,7 @@ struct UsdaResult {
     std::map<std::string, std::size_t> seen_types;   // every data_type in food.csv, with counts
     std::size_t skipped_no_energy = 0;               // no calorie value at all
     std::size_t skipped_bad_value = 0;               // negative or non-numeric amount
+    std::size_t skipped_implausible = 0;             // a value no food can have per 100 g
     std::size_t nutrient_rows = 0;                   // food_nutrient.csv rows read
     bool checked_units = false;                      // nutrient.csv was present and matched
 };

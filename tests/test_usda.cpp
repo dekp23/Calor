@@ -48,7 +48,7 @@ TEST(csv_reader_handles_quotes_bom_crlf) {
         if (row[0] == "9000004") quoted = row[2];
         CHECK(row.back().find('\r') == std::string::npos);
     }
-    CHECK(n == 6);
+    CHECK(n == 7);
     CHECK(quoted == "Test \"quoted\" food, with comma\nand line break");
 }
 
@@ -80,6 +80,8 @@ TEST(type_filter_energy_fallback_and_skips) {
     CHECK(find(r, 9000005) == nullptr);  // branded is opt-in
     CHECK(find(r, 9000003) == nullptr);  // no energy reported
     CHECK(r.skipped_no_energy == 1);
+    CHECK(r.skipped_implausible == 1);  // 50,000 g sugar per 100 g
+    CHECK(find(r, 9000006) == nullptr);
     const Food* foundation = find(r, 9000001);
     CHECK(foundation && foundation->source == "USDA Foundation");
     if (foundation) CHECK_NEAR(foundation->per_serving[0], 118);  // Atwater specific beats general
@@ -174,6 +176,15 @@ TEST(search_ranks_user_foods_and_prefix_matches_first) {
     const auto r2 = t.searchFoods("cheddar", 10);
     CHECK(r2.size() == 5);
     CHECK(!r2.empty() && r2[0].name == "My cheddar omelette");  // your foods first
+    // Branded products rank below USDA reference foods.
+    Food branded;
+    branded.name = "Cheddar (TestBrand)";
+    branded.fdc_id = 99;
+    branded.source = "USDA Branded";
+    branded.per_serving[0] = 400;
+    t.importFoods({branded});
+    const auto r4 = t.searchFoods("cheddar", 10);
+    CHECK(r4.size() == 6 && r4.back().name == "Cheddar (TestBrand)");
     const auto r3 = t.searchFoods("cheese ched", 10);
     CHECK(r3.size() >= 2 && r3[0].name == "Cheese, cheddar");  // starts with first word, then shortest
 }

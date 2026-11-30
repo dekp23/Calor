@@ -42,8 +42,8 @@ public:
     bool deleteFood(std::int64_t id);
     std::optional<Food> getFood(std::int64_t id);
     // Every query word must prefix a word of the name. Ranked: your own
-    // foods first, then names starting with the first query word, then
-    // shorter names.
+    // foods, then USDA reference foods, then branded products; within each,
+    // names starting with the first query word, then shorter names.
     std::vector<Food> searchFoods(const std::string& query, std::size_t limit);
     ImportCounts importFoods(const std::vector<Food>& foods);  // bulk upsert by fdc_id
     std::vector<Food> allFoods();
@@ -82,7 +82,7 @@ private:
     FoodTrie trie_;
     struct FoodKey {
         std::string lower;  // lowercased name, for ranking
-        bool user;          // added by the user (not imported)
+        int tier;           // 0 = added by you, 1 = USDA reference foods, 2 = branded products
     };
     std::unordered_map<std::int64_t, FoodKey> keys_;
     void indexFood(const Food& f);

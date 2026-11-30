@@ -87,7 +87,8 @@ void Tracker::indexFood(const Food& f) {
     trie_.insert(f.name, f.id);
     std::string low = f.name;
     for (char& c : low) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    keys_[f.id] = {std::move(low), !f.fdc_id};
+    const int tier = !f.fdc_id ? 0 : (f.source == "USDA Branded" ? 2 : 1);
+    keys_[f.id] = {std::move(low), tier};
 }
 
 void Tracker::rebuildTrie() {
@@ -137,7 +138,8 @@ std::vector<Food> Tracker::searchFoods(const std::string& query, std::size_t lim
     const auto words = FoodTrie::words(query);
     const std::string first = words.empty() ? "" : words.front();
     struct Ranked {
-        bool user, starts;
+        int tier;
+        bool starts;
         std::size_t len;
         const std::string* name;
         std::int64_t id;
@@ -148,12 +150,12 @@ std::vector<Food> Tracker::searchFoods(const std::string& query, std::size_t lim
         auto it = keys_.find(id);
         if (it == keys_.end()) continue;
         const std::string& n = it->second.lower;
-        ranked.push_back({it->second.user, n.compare(0, first.size(), first) == 0, n.size(), &n, id});
+        ranked.push_back({it->second.tier, n.compare(0, first.size(), first) == 0, n.size(), &n, id});
     }
     const std::size_t k = std::min(limit, ranked.size());
     std::partial_sort(ranked.begin(), ranked.begin() + static_cast<long>(k), ranked.end(),
                       [](const Ranked& a, const Ranked& b) {
-                          if (a.user != b.user) return a.user;
+                          if (a.tier != b.tier) return a.tier < b.tier;
                           if (a.starts != b.starts) return a.starts;
                           if (a.len != b.len) return a.len < b.len;
                           return *a.name < *b.name;
