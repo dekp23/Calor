@@ -379,9 +379,16 @@ int main(int argc, char** argv) {
     if (!svr.set_mount_point("/", web))
         std::cerr << "warning: web directory '" << web << "' not found; only the API is served\n";
 
-    std::cout << "Calor listening on http://" << host << ":" << port << "  (db: " << db << ")\n";
-    if (!svr.listen(host, port)) {
-        std::cerr << "could not listen on " << host << ":" << port << "\n";
+    if (!svr.bind_to_port(host, port)) {
+        std::cerr << "could not listen on " << host << ":" << port
+                  << ": the port is probably in use by another program. Find it with\n"
+                  << "  sudo ss -ltnp 'sport = :" << port << "'\n"
+                  << "or start Calor on another port with --port.\n";
+        return 1;
+    }
+    std::cout << "Calor listening on http://" << host << ":" << port << "  (db: " << db << ")" << std::endl;
+    if (!svr.listen_after_bind()) {
+        std::cerr << "server stopped unexpectedly\n";
         return 1;
     }
 }

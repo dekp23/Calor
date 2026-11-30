@@ -88,22 +88,27 @@ namespace {
 // Confirmed against an SR Legacy record (fdc_id 167959) and the Foundation
 // Foods documentation: Foundation Foods report energy as Atwater Specific
 // (2048) or General (2047) factors instead of "Energy" (1008).
+// Some datasets (FNDDS survey foods) put the legacy nutrient *number*
+// (e.g. 208 for energy) in food_nutrient.nutrient_id instead of the id
+// (1008). Both are mapped. The two ranges cannot collide: ids are 1001 and
+// up, legacy numbers are below 1000. 0 = no legacy number for that id.
 struct Source {
     std::vector<int> ids;
-    const char* unit;  // expected nutrient.csv unit_name (case-insensitive)
+    std::vector<int> nbrs;  // legacy nutrient_nbr for each id, same order
+    const char* unit;       // expected nutrient.csv unit_name (case-insensitive)
 };
 
 const std::array<Source, kNumNutrients>& sources() {
     static const std::array<Source, kNumNutrients> s{{
-        {{1008, 2048, 2047}, "KCAL"},  // calories: Energy, then Atwater specific, then general
-        {{1003}, "G"},                 // protein_g: Protein
-        {{1005, 1050}, "G"},           // carbs_g: by difference, then by summation
-        {{1004}, "G"},                 // fat_g: Total lipid (fat)
-        {{1079}, "G"},                 // fiber_g: Fiber, total dietary
-        {{2000, 1063}, "G"},           // sugar_g: Total Sugars, then Sugars, Total
-        {{1093}, "MG"},                // sodium_mg: Sodium, Na
-        {{1258}, "G"},                 // sat_fat_g: Fatty acids, total saturated
-        {{1051}, "G"},                 // water_ml: Water (g), stored 1 g = 1 ml
+        {{1008, 2048, 2047}, {208, 958, 957}, "KCAL"},  // calories: Energy, Atwater specific, general
+        {{1003}, {203}, "G"},                          // protein_g: Protein
+        {{1005, 1050}, {205, 0}, "G"},                 // carbs_g: by difference, then by summation
+        {{1004}, {204}, "G"},                          // fat_g: Total lipid (fat)
+        {{1079}, {291}, "G"},                          // fiber_g: Fiber, total dietary
+        {{2000, 1063}, {269, 0}, "G"},                 // sugar_g: Total Sugars, then Sugars, Total
+        {{1093}, {307}, "MG"},                         // sodium_mg: Sodium, Na
+        {{1258}, {606}, "G"},                          // sat_fat_g: Fatty acids, total saturated
+        {{1051}, {255}, "G"},                          // water_ml: Water (g), stored 1 g = 1 ml
     }};
     return s;
 }
@@ -165,31 +170,42 @@ UsdaResult readUsda(const std::string& dir, const UsdaOptions& opts) {
         std::size_t field;
         std::size_t rank;
     };
-    std::unordered_map<std::int64_t, Slot> slotOf;
+    std::unordered_map<std::int64_t, Slot> byId, byNbr, slotOf;  // slotOf = both, for food_nutrient
     std::size_t maxRank = 0;
     for (std::size_t j = 0; j < kNumNutrients; ++j)
         for (std::size_t r = 0; r < src[j].ids.size(); ++r) {
-            slotOf[src[j].ids[r]] = {j, r};
+            byId[src[j].ids[r]] = {j, r};
+            if (src[j].nbrs[r]) byNbr[src[j].nbrs[r]] = {j, r};
             maxRank = std::max(maxRank, r + 1);
         }
+    slotOf = byId;
+    slotOf.insert(byNbr.begin(), byNbr.end());
 
     // 1. nutrient.csv (optional): guard against a changed id mapping.
     const std::string nutrientPath = joinPath(dir, "nutrient.csv");
     if (exists(nutrientPath)) {
         CsvReader r(nutrientPath);
         const int cId = require(r, "nutrient.csv", "id"), cUnit = require(r, "nutrient.csv", "unit_name");
-        const int cName = r.column("name");
+        const int cName = r.column("name"), cNbr = r.column("nutrient_nbr");
         std::vector<std::string> row;
+        auto check = [&](const std::unordered_map<std::int64_t, Slot>& map, std::int64_t key, const char* what) {
+            auto it = map.find(key);
+            if (it == map.end() || iequals(row[cUnit], src[it->second.field].unit)) return;
+            throw std::runtime_error("nutrient.csv: " + std::string(what) + " " + std::to_string(key) + " (" +
+                                     (cName >= 0 && cName < static_cast<int>(row.size()) ? row[cName] : std::string("?")) +
+                                     ") has unit " + row[cUnit] + ", expected " + src[it->second.field].unit +
+                                     ". The FoodData Central nutrient ids may have changed.");
+        };
         while (r.next(row)) {
+            if (static_cast<int>(row.size()) <= std::max(cId, cUnit)) continue;
             std::int64_t id;
-            if (static_cast<int>(row.size()) <= std::max(cId, cUnit) || !parseInt(row[cId], id)) continue;
-            auto it = slotOf.find(id);
-            if (it == slotOf.end()) continue;
-            if (!iequals(row[cUnit], src[it->second.field].unit))
-                throw std::runtime_error("nutrient.csv: id " + std::to_string(id) + " (" +
-                                         (cName >= 0 ? row[cName] : std::string("?")) + ") has unit " +
-                                         row[cUnit] + ", expected " + src[it->second.field].unit +
-                                         ". The FoodData Central nutrient ids may have changed.");
+            if (parseInt(row[cId], id)) check(byId, id, "id");
+            // nutrient_nbr may be written "208" or "208.0"; only whole numbers are mapped.
+            if (cNbr >= 0 && cNbr < static_cast<int>(row.size()) && !row[cNbr].empty()) {
+                char* end = nullptr;
+                const double v = std::strtod(row[cNbr].c_str(), &end);
+                if (*end == '\0' && v == std::floor(v)) check(byNbr, static_cast<std::int64_t>(v), "nutrient_nbr");
+            }
         }
         res.checked_units = true;
     }

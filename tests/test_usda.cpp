@@ -178,4 +178,34 @@ TEST(search_ranks_user_foods_and_prefix_matches_first) {
     CHECK(r3.size() >= 2 && r3[0].name == "Cheese, cheddar");  // starts with first word, then shortest
 }
 
+TEST(fndds_legacy_nutrient_numbers_map) {
+    const UsdaResult r = readUsda(std::string(CALOR_FIXTURES) + "/usda_fndds");
+    CHECK(r.checked_units);
+    CHECK(r.skipped_no_energy == 0);
+    CHECK(r.foods.size() == 1);
+    if (r.foods.empty()) return;
+    const Food& f = r.foods[0];
+    CHECK(f.source == "USDA FNDDS");
+    CHECK_NEAR(f.per_serving[0], 149);   // 208 Energy
+    CHECK_NEAR(f.per_serving[1], 9.99);  // 203 Protein
+    CHECK_NEAR(f.per_serving[2], 1.6);   // 205 Carbohydrate
+    CHECK_NEAR(f.per_serving[3], 11.0);  // 204 Fat
+    CHECK_NEAR(f.per_serving[5], 1.4);   // 269 Sugars
+    CHECK_NEAR(f.per_serving[6], 145);   // 307 Sodium
+    CHECK_NEAR(f.per_serving[7], 3.3);   // 606 Saturated fat
+    CHECK_NEAR(f.per_serving[8], 76.6);  // 255 Water
+}
+
+TEST(unit_mismatch_by_legacy_number_is_refused) {
+    const std::string d = tempDir();
+    write(d + "/nutrient.csv", "id,name,unit_name,nutrient_nbr\n1062,Energy,kJ,208.0\n");
+    write(d + "/food.csv", "fdc_id,data_type,description\n1,survey_fndds_food,X\n");
+    write(d + "/food_nutrient.csv", "id,fdc_id,nutrient_id,amount\n1,1,208,100\n");
+    bool threw = false;
+    try { readUsda(d); } catch (const std::runtime_error& e) { threw = std::string(e.what()).find("208") != std::string::npos; }
+    CHECK(threw);
+    for (const char* f : {"/nutrient.csv", "/food.csv", "/food_nutrient.csv"}) std::remove((d + f).c_str());
+    rmdir(d.c_str());
+}
+
 CALOR_TEST_MAIN
