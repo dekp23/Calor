@@ -143,6 +143,21 @@ void Storage::exec(const std::string& sql) {
 }
 
 void Storage::migrate() {
+    // Schema checks and changes run in one IMMEDIATE transaction: it takes
+    // the write lock up front (waiting via the busy timeout), so two
+    // processes opening a new database at once (the server and the
+    // importer) cannot both see a column missing and both try to add it.
+    exec("BEGIN IMMEDIATE");
+    try {
+        migrateLocked();
+        exec("COMMIT");
+    } catch (...) {
+        exec("ROLLBACK");
+        throw;
+    }
+}
+
+void Storage::migrateLocked() {
     exec("CREATE TABLE IF NOT EXISTS foods ("
          " id INTEGER PRIMARY KEY,"
          " name TEXT NOT NULL UNIQUE COLLATE NOCASE,"

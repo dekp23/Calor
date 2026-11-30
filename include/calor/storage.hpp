@@ -85,6 +85,7 @@ public:
 private:
     sqlite3* db_ = nullptr;
     void migrate();
+    void migrateLocked();
 };
 
 }  // namespace calor
