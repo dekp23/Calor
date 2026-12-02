@@ -22,7 +22,7 @@ Unlogged days are not treated as 0-calorie days: they hold identity values in th
 
 ## Benchmark
 
-Measured on the Raspberry Pi 5 8GB Ram that hosts Calor. Each query returns the count, sum, min and max of all 9 nutrients over a date range. Full results and caveats: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+Measured on the Raspberry Pi 5 8GB Ram w/ a 512 gb SSD that hosts Calor. Each query returns the count, sum, min and max of all 9 nutrients over a date range. Full results and caveats: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ![Random-range query time as history grows, Raspberry Pi 5](docs/benchmark-scaling.png)
 
@@ -54,7 +54,7 @@ Options: `--db FILE` (default `calor.db`), `--host` (default `0.0.0.0`), `--port
 
 ### On the Raspberry Pi
 
-1. Clone the repo onto the SSD and build as above (a Pi 5 builds in about a minute).
+1. Clone the repo and build as above (a Pi 5 builds in about a minute).
 2. Edit the user and paths in [`deploy/calor.service`](deploy/calor.service), then install it so Calor starts on boot:
    ```bash
    sudo cp deploy/calor.service /etc/systemd/system/
