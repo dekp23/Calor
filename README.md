@@ -1,6 +1,6 @@
 # Calor
 
-A free, open-source calorie and nutrient tracker built for exact data entry and deep visualization, with no AI estimation. CSC212 project.
+A free, open-source, self-hosted calorie and nutrient tracker built for exact data entry and deep visualization, with no AI estimation. CSC212 project.
 
 **Name:** Calor is Latin for "heat" and the root of "calorie." (Name is not final.)
 
@@ -22,7 +22,7 @@ Unlogged days are not treated as 0-calorie days: they hold identity values in th
 
 ## Benchmark
 
-Measured on the Raspberry Pi 5 that hosts Calor. Each query returns the count, sum, min and max of all 9 nutrients over a date range. Full results and caveats: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+Measured on the Raspberry Pi 5 8GB Ram that hosts Calor. Each query returns the count, sum, min and max of all 9 nutrients over a date range. Full results and caveats: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ![Random-range query time as history grows, Raspberry Pi 5](docs/benchmark-scaling.png)
 
