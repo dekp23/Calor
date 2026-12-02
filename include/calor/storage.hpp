@@ -27,6 +27,7 @@ struct Food {
 
 struct ImportCounts {
     std::size_t inserted = 0, updated = 0, name_conflicts = 0;
+    std::size_t replaced = 0;  // an older imported version of the same name was swapped for this one
 };
 
 struct Entry {
@@ -58,9 +59,10 @@ public:
     std::vector<Food> allFoods() const;
     // Your own foods first, then by name; at most `limit`.
     std::vector<Food> listFoods(std::size_t limit) const;
-    // Insert or update foods by fdc_id in one transaction. A new food whose
-    // name equals an existing food's (case-insensitive) is skipped and
-    // counted, so imports never overwrite foods you entered.
+    // Insert or update foods by fdc_id in one transaction. A food whose name
+    // matches an imported food from the same source replaces it (a newer
+    // version); one that matches a food you entered, or one from another
+    // dataset, is skipped and counted.
     ImportCounts upsertFoods(const std::vector<Food>& foods);
 
     // Entries

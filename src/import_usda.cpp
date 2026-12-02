@@ -58,6 +58,9 @@ int main(int argc, char** argv) {
         if (r.skipped_implausible)
             std::cout << "Skipped " << r.skipped_implausible
                       << " foods with impossible values per 100 g (data-entry errors in the source).\n";
+        if (r.older_duplicates)
+            std::cout << "Kept the most recently updated record for each name; skipped " << r.older_duplicates
+                      << " older or duplicate records.\n";
         std::cout << (r.checked_units ? "Checked nutrient units against nutrient.csv.\n"
                                       : "nutrient.csv not found; units were not checked.\n");
         if (r.foods.empty()) {
@@ -72,8 +75,9 @@ int main(int argc, char** argv) {
         calor::Tracker tracker(db);
         const calor::ImportCounts c = tracker.importFoods(r.foods);
         std::cout << "Imported into " << db << ": " << c.inserted << " new, " << c.updated << " updated";
+        if (c.replaced) std::cout << ", " << c.replaced << " replaced an older version with the same name";
         if (c.name_conflicts)
-            std::cout << ", " << c.name_conflicts << " skipped because a food with the same name already exists";
+            std::cout << ", " << c.name_conflicts << " skipped because a food you added, or one from another dataset, has the same name";
         std::cout << ".\nRestart the Calor server to search the new foods.\n";
         return 0;
     } catch (const std::exception& e) {

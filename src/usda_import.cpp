@@ -230,6 +230,7 @@ UsdaResult readUsda(const std::string& dir, const UsdaOptions& opts) {
     const std::vector<std::string>& want = opts.data_types;
     struct Pending {
         std::string name, type;
+        std::string date;  // YYYY-MM-DD: branded modified/available date, else publication_date
         // values[field * maxRank + rank], NaN = not reported
         std::vector<double> values;
         bool bad = false;
@@ -241,6 +242,7 @@ UsdaResult readUsda(const std::string& dir, const UsdaOptions& opts) {
         CsvReader r(joinPath(dir, "food.csv"));
         const int cId = require(r, "food.csv", "fdc_id"), cType = require(r, "food.csv", "data_type"),
                   cDesc = require(r, "food.csv", "description");
+        const int cPub = r.column("publication_date");
         const int need = std::max({cId, cType, cDesc});
         std::vector<std::string> row;
         while (r.next(row)) {
@@ -252,15 +254,18 @@ UsdaResult readUsda(const std::string& dir, const UsdaOptions& opts) {
             indexOf[id] = pending.size();
             fdcIds.push_back(id);
             pending.push_back({row[cDesc], row[cType],
+                               cPub >= 0 && cPub < static_cast<int>(row.size()) ? row[cPub] : std::string(),
                                std::vector<double>(kNumNutrients * maxRank, std::nan("")), false});
         }
     }
 
-    // 2b. branded_food.csv (optional): add the brand to branded names.
+    // 2b. branded_food.csv (optional): add the brand to branded names, and
+    // take the label's modified_date (else available_date) as its date.
     const std::string brandedPath = joinPath(dir, "branded_food.csv");
     if (exists(brandedPath) && std::find(want.begin(), want.end(), "branded_food") != want.end()) {
         CsvReader r(brandedPath);
         const int cId = r.column("fdc_id"), cOwner = r.column("brand_owner"), cName = r.column("brand_name");
+        const int cMod = r.column("modified_date"), cAvail = r.column("available_date");
         std::vector<std::string> row;
         if (cId >= 0 && (cOwner >= 0 || cName >= 0)) {
             while (r.next(row)) {
@@ -272,6 +277,10 @@ UsdaResult readUsda(const std::string& dir, const UsdaOptions& opts) {
                 if (cName >= 0 && cName < static_cast<int>(row.size())) brand = row[cName];
                 if (brand.empty() && cOwner >= 0 && cOwner < static_cast<int>(row.size())) brand = row[cOwner];
                 if (!brand.empty()) pending[it->second].name += " (" + brand + ")";
+                std::string date;
+                if (cMod >= 0 && cMod < static_cast<int>(row.size())) date = row[cMod];
+                if (date.empty() && cAvail >= 0 && cAvail < static_cast<int>(row.size())) date = row[cAvail];
+                if (!date.empty()) pending[it->second].date = date;
             }
         }
     }
@@ -307,6 +316,8 @@ UsdaResult readUsda(const std::string& dir, const UsdaOptions& opts) {
     }
 
     // 4. Resolve each field to its highest-priority reported value.
+    // Date and type of each kept food, parallel to res.foods.
+    std::vector<std::string> keptDate, keptType;
     for (std::size_t i = 0; i < pending.size(); ++i) {
         Pending& p = pending[i];
         if (p.bad) { ++res.skipped_bad_value; continue; }
@@ -330,9 +341,41 @@ UsdaResult readUsda(const std::string& dir, const UsdaOptions& opts) {
         }
         if (!hasEnergy) { ++res.skipped_no_energy; continue; }
         if (!plausiblePer100g(f.per_serving)) { ++res.skipped_implausible; continue; }
-        ++res.by_type[p.type];
         res.foods.push_back(std::move(f));
+        keptDate.push_back(std::move(p.date));
+        keptType.push_back(std::move(p.type));
     }
+    // The raw per-food values are no longer needed; free them before the
+    // de-duplication pass (hundreds of MB for the Branded file).
+    std::vector<Pending>().swap(pending);
+    std::unordered_map<std::int64_t, std::size_t>().swap(indexOf);
+    std::vector<std::int64_t>().swap(fdcIds);
+
+    // 5. One food per name (names are unique, case-insensitively). FoodData
+    // Central lists many products more than once under the same name, e.g.
+    // other package sizes or older label versions. Keep the most recently
+    // updated record (latest date, then highest fdc_id).
+    std::unordered_map<std::string, std::size_t> best;  // lowercased name -> index in res.foods
+    auto newer = [&](std::size_t a, std::size_t b) {    // is a newer than b?
+        if (keptDate[a] != keptDate[b]) return keptDate[a] > keptDate[b];  // ISO dates compare as text
+        return *res.foods[a].fdc_id > *res.foods[b].fdc_id;
+    };
+    for (std::size_t i = 0; i < res.foods.size(); ++i) {
+        std::string key = res.foods[i].name;
+        for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        auto [it, inserted] = best.emplace(std::move(key), i);
+        if (!inserted && newer(i, it->second)) it->second = i;
+    }
+    std::vector<bool> keep(res.foods.size(), false);
+    for (const auto& [name, i] : best) keep[i] = true;
+    std::vector<Food> unique;
+    unique.reserve(best.size());
+    for (std::size_t i = 0; i < res.foods.size(); ++i) {
+        if (!keep[i]) { ++res.older_duplicates; continue; }
+        ++res.by_type[keptType[i]];
+        unique.push_back(std::move(res.foods[i]));
+    }
+    res.foods = std::move(unique);
     return res;
 }
 

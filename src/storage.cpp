@@ -218,6 +218,12 @@ ImportCounts Storage::upsertFoods(const std::vector<Food>& foods) {
     try {
         Stmt upd(db_, "UPDATE foods SET name = ?, serving = ?, source = ?, " + nutrientCols("", " = ?") +
                           " WHERE fdc_id = ?");
+        // An imported food from the same source with the same name but another
+        // fdc_id is an older version of this record: replace it in place, so
+        // entries that link to it keep their link. Your own foods (no fdc_id)
+        // are never touched. `name = ?` uses the column's NOCASE collation.
+        Stmt repl(db_, "UPDATE foods SET name = ?, serving = ?, fdc_id = ?, " + nutrientCols("", " = ?") +
+                           " WHERE name = ? AND source = ? AND fdc_id IS NOT NULL");
         Stmt ins(db_, "INSERT OR IGNORE INTO foods (name, serving, fdc_id, source, " + nutrientCols() +
                           ") VALUES (?, ?, ?, ?, " + placeholders(kNumNutrients) + ")");
         for (const Food& f : foods) {
@@ -238,6 +244,16 @@ ImportCounts Storage::upsertFoods(const std::vector<Food>& foods) {
                 continue;
             }
             if (sqlite3_changes(db_) > 0) { ++c.updated; continue; }
+            repl.reset();
+            i = 1;
+            repl.bind(i++, f.name);
+            repl.bind(i++, f.serving);
+            repl.bind(i++, *f.fdc_id);
+            for (double v : f.per_serving) repl.bind(i++, v);
+            repl.bind(i++, f.name);
+            repl.bind(i, f.source);
+            repl.run();
+            if (sqlite3_changes(db_) > 0) { ++c.replaced; continue; }
             ins.reset();
             i = 1;
             ins.bind(i++, f.name);

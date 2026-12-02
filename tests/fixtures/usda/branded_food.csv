@@ -1,2 +1,5 @@
-"fdc_id","brand_owner","brand_name"
-"9000005","Test Owner Inc.","TestBrand"
+"fdc_id","brand_owner","brand_name","modified_date","available_date"
+"9000005","Test Owner Inc.","TestBrand","2026-10-01","2026-10-29"
+"9000007","Same Co","","2020-01-01","2020-02-01"
+"9000008","Same Co","","2024-05-05","2024-06-01"
+"9000009","Same Co","","","2022-03-01"

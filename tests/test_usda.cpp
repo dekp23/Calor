@@ -48,7 +48,7 @@ TEST(csv_reader_handles_quotes_bom_crlf) {
         if (row[0] == "9000004") quoted = row[2];
         CHECK(row.back().find('\r') == std::string::npos);
     }
-    CHECK(n == 7);
+    CHECK(n == 10);
     CHECK(quoted == "Test \"quoted\" food, with comma\nand line break");
 }
 
@@ -94,8 +94,15 @@ TEST(branded_opt_in_adds_brand) {
     UsdaOptions o;
     o.data_types = {"branded_food"};
     const UsdaResult r = readUsda(kDir, o);
-    CHECK(r.foods.size() == 1);
-    CHECK(!r.foods.empty() && r.foods[0].name == "Test branded bar (TestBrand)");
+    CHECK(r.foods.size() == 2);
+    CHECK(find(r, 9000005) && find(r, 9000005)->name == "Test branded bar (TestBrand)");
+    // Three records named "Test branded drink (Same Co)" (case differs on one):
+    // the most recently modified label wins, the other two are dropped.
+    CHECK(r.older_duplicates == 2);
+    const Food* drink = find(r, 9000008);
+    CHECK(drink && drink->name == "Test branded drink (Same Co)");
+    if (drink) CHECK_NEAR(drink->per_serving[0], 120);
+    CHECK(!find(r, 9000007) && !find(r, 9000009));
 }
 
 TEST(unit_mismatch_is_refused) {
@@ -146,6 +153,39 @@ TEST(import_is_idempotent_and_protects_user_foods) {
         const auto e = t.logFood(*parseDate("2026-11-13"), popcorn[0].id, 0.25, "snack", "");
         CHECK(e && calortest::near(e->nutrients[0], 96.75));
     }
+}
+
+TEST(reimport_replaces_older_version_and_keeps_links) {
+    Tracker t(":memory:");
+    auto food = [](std::int64_t fdc, const char* name, const char* source, double kcal) {
+        Food f;
+        f.name = name;
+        f.serving = "100 g";
+        f.fdc_id = fdc;
+        f.source = source;
+        f.per_serving[0] = kcal;
+        return f;
+    };
+    t.importFoods({food(50, "Bar X (Co)", "USDA Branded", 100), food(60, "Apple, raw", "USDA SR Legacy", 52)});
+    const auto old = t.searchFoods("bar x", 1);
+    CHECK(old.size() == 1);
+    if (old.empty()) return;
+    const auto e = t.logFood(*parseDate("2026-12-01"), old[0].id, 1, "", "");
+    CHECK(e.has_value());
+
+    // A newer label for the same product: same name, new fdc_id.
+    ImportCounts c = t.importFoods({food(51, "BAR X (Co)", "USDA Branded", 120)});
+    CHECK(c.replaced == 1 && c.inserted == 0);
+    const auto now = t.getFood(old[0].id);  // same row, so entries keep their link
+    CHECK(now && now->fdc_id == 51);
+    if (now) CHECK_NEAR(now->per_serving[0], 120);
+    CHECK(t.entriesOnDay(*parseDate("2026-12-01")).at(0).food_id == old[0].id);
+    CHECK_NEAR(t.entriesOnDay(*parseDate("2026-12-01")).at(0).nutrients[0], 100);  // history unchanged
+
+    // Another dataset with the same name does not replace it.
+    c = t.importFoods({food(70, "Apple, raw", "USDA Branded", 999)});
+    CHECK(c.name_conflicts == 1 && c.replaced == 0);
+    CHECK_NEAR(t.searchFoods("apple raw", 1).at(0).per_serving[0], 52);
 }
 
 TEST(search_ranks_user_foods_and_prefix_matches_first) {
