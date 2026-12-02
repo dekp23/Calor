@@ -20,7 +20,17 @@ Most trackers (cal.ai style) estimate calories from a photo, which cannot show p
 
 Unlogged days are not treated as 0-calorie days: they hold identity values in the tree, so averages and the lowest day only count days with entries.
 
-Benchmark results are in [docs/BENCHMARK.md](docs/BENCHMARK.md). In short: the tree beats a linear scan for ranges longer than about 180 days (128× at 100 years) and stays near 1 µs per query as history grows; a scan is faster for short windows like the last 30 days.
+## Benchmark
+
+Measured on the Raspberry Pi 5 that hosts Calor. Each query returns the count, sum, min and max of all 9 nutrients over a date range. Full results and caveats: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
+![Random-range query time as history grows, Raspberry Pi 5](docs/benchmark-scaling.png)
+
+From 1,000 to 1,000,000 days of history, the segment tree's query time grows 5.7× (385 ns to 2.2 µs), while a linear scan grows 3,005× and an indexed SQLite query 912×.
+
+![Range-query time by range length, Raspberry Pi 5](docs/benchmark-crossover.png)
+
+For short ranges a plain scan is faster (8.3× at 7 days, 4.2× at 30 days). The tree overtakes it between 180 and 365 days and is 85× faster at 100 years.
 
 ## Build and run
 
@@ -69,7 +79,7 @@ Calor can load the USDA [FoodData Central](https://fdc.nal.usda.gov/) database, 
 Details:
 
 - **Serving size:** FoodData Central values are per 100 g, so imported foods have a 100 g serving. Enter 0.5 servings for 50 g, 2.4 for 240 g.
-- **Which foods:** by default `sr_legacy_food`, `foundation_food` and `survey_fndds_food`. Sample and acquisition records are skipped. Branded products are opt-in because there are about 450,000 of them: `--types branded_food`. The tool prints every data type it finds, with counts.
+- **Which foods:** by default `sr_legacy_food`, `foundation_food` and `survey_fndds_food`. Sample and acquisition records are skipped. Branded products are opt-in because the file is large (2,010,212 records in the 2026-10-29 release, 813,155 distinct products after de-duplication): `--types branded_food`. The import needs about 1.5 GB of memory, so stop the server first on a Pi with 4 GB. The tool prints every data type it finds, with counts.
 - **Nutrient mapping** (FoodData Central nutrient ids): calories from Energy 1008, falling back to Atwater Specific 2048 then General 2047 (Foundation Foods no longer report 1008); protein 1003; carbs 1005, else 1050; fat 1004; fiber 1079; sugar 2000, else 1063; sodium 1093; saturated fat 1258; water 1051 (grams stored as ml). A nutrient that is not reported is stored as 0. Foods with no energy value are skipped.
 - **Safety checks:** if `nutrient.csv` is present, the tool checks each mapped id has the expected unit and stops if one does not. Imports never overwrite a food you created with the same name.
 - **Re-running** is safe. Foods are matched by `fdc_id` and updated in place. Edits you make to an imported food are overwritten by the next import.
