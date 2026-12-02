@@ -17,7 +17,7 @@
 namespace calor {
 
 struct UsdaOptions {
-    // food.data_type values to import. Branded foods (about 450,000) are
+    // food.data_type values to import. Branded foods (about 2 million records) are
     // opt-in; the default covers whole and prepared foods.
     std::vector<std::string> data_types{"sr_legacy_food", "foundation_food", "survey_fndds_food"};
 };
