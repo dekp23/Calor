@@ -52,6 +52,45 @@ For a demo with data already in it, add `--seed-demo 120` to fill an empty datab
 
 Options: `--db FILE` (default `calor.db`), `--host` (default `0.0.0.0`), `--port` (default `8080`), `--web DIR` (default `web`), `--seed-demo DAYS`.
 
+### With Docker (optional)
+
+If you have Docker, you can run Calor without installing a compiler, CMake or SQLite. The image is built from source and only finishes if all tests pass. The Raspberry Pi deployment below uses systemd instead; Docker is for running Calor anywhere else.
+
+```bash
+git clone https://github.com/dekp23/Calor.git && cd Calor
+docker compose up -d            # first run builds the image (a few minutes)
+# open http://localhost:8080
+```
+
+| To | Run |
+| --- | --- |
+| Use another port | `CALOR_PORT=8081 docker compose up -d` |
+| See the logs | `docker compose logs -f` |
+| Stop (data is kept) | `docker compose down` |
+| Update after `git pull` | `docker compose up -d --build` |
+| Delete all data | `docker compose down -v` |
+
+The database lives in a Docker volume named `calor-data`, so it survives restarts and rebuilds. The server runs as an unprivileged user.
+
+**Import USDA foods** (see [Importing USDA foods](#importing-usda-foods) for where to download them): stop Calor, run the importer with the unzipped folder mounted at `/usda`, then start Calor again.
+
+```bash
+docker compose stop
+docker compose run --rm -v "/path/to/FoodData_Central_sr_legacy_food_csv_2018-04:/usda:ro" \
+  calor calor-import-usda --db /data/calor.db /usda
+docker compose start
+```
+
+Add `--types branded_food` after `calor-import-usda` for Branded Foods; that import needs about 1.5 GB of memory.
+
+**Demo data** in a separate database, on port 8090, without touching your real data:
+
+```bash
+docker compose run --rm -p 8090:8080 calor calor --db /data/demo.db --web /app/web --host 0.0.0.0 --seed-demo 120
+```
+
+**Other base images:** the image defaults to `debian:bookworm-slim`. Any Debian or Ubuntu base with the same package names works, for example `docker build --build-arg BASE=ubuntu:24.04 -t calor .`. It builds natively on ARM64 (Raspberry Pi, Apple Silicon) and x86-64; for one image covering both, use `docker buildx build --platform linux/amd64,linux/arm64`.
+
 ### On the Raspberry Pi
 
 1. Clone the repo and build as above (a Pi 5 builds in about a minute).
@@ -118,6 +157,7 @@ tests/           test_core.cpp (tree vs naive scan, trie, dates), test_tracker.c
                  test_usda.cpp, fixtures/usda (includes a real SR Legacy record)
 bench/           benchmark.cpp, plot.py, results
 deploy/          calor.service (systemd)
+Dockerfile, docker-compose.yml   optional container build (tests run during the build)
 docs/            PROJECT_PLAN.md, BENCHMARK.md
 ```
 

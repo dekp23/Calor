@@ -1,0 +1,13 @@
+# Keep the build context small and never bake a database into the image.
+.git
+build
+build-*
+*.db
+*.db-wal
+*.db-shm
+docs
+deploy
+**/__pycache__
+.vscode
+.idea
+.DS_Store

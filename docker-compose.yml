@@ -1,0 +1,20 @@
+# Optional: run Calor with Docker Compose.
+#
+#   docker compose up -d          # build if needed, start in the background
+#   open http://localhost:8080
+#   docker compose down           # stop (the database volume is kept)
+#
+# Use another host port with: CALOR_PORT=8081 docker compose up -d
+services:
+  calor:
+    build: .
+    image: calor:latest
+    init: true                     # forwards Ctrl+C / docker stop so the server exits promptly
+    ports:
+      - "${CALOR_PORT:-8080}:8080"
+    volumes:
+      - calor-data:/data           # database lives here and survives rebuilds
+    restart: unless-stopped
+
+volumes:
+  calor-data:
