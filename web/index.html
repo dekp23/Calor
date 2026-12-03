@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>Calor</title>
   <meta name="description" content="Exact calorie and nutrient tracking with charts over any date range.">
   <link rel="stylesheet" href="style.css">
@@ -10,16 +11,54 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+<div class="page">
   <header class="top">
-    <h1 class="wordmark">Calor</h1>
-    <p class="tagline">Every calorie, entered by you.</p>
+    <div class="brand">
+      <h1 class="wordmark">Calor</h1>
+      <p class="tagline">Every calorie, entered by you.</p>
+    </div>
+    <div class="day-nav">
+      <button type="button" class="icon" id="prev-day" aria-label="Previous day">‹</button>
+      <input type="date" id="day-input" aria-label="Pick a date">
+      <button type="button" class="icon" id="next-day" aria-label="Next day">›</button>
+    </div>
   </header>
 
   <main>
+    <section class="strip" aria-labelledby="strip-title">
+      <div class="strip-head">
+        <h2 id="strip-title">Calories, last 30 days</h2>
+        <div class="strip-controls">
+          <select id="nutrient-pick" aria-label="Nutrient to chart"></select>
+          <div class="chips" role="group" aria-label="Date range">
+            <button type="button" data-days="7">7 days</button>
+            <button type="button" data-days="30" aria-pressed="true">30 days</button>
+            <button type="button" data-days="90">90 days</button>
+            <button type="button" data-days="365">1 year</button>
+          </div>
+        </div>
+      </div>
+      <div class="strip-body">
+        <div class="paper"><canvas id="daily-chart"></canvas></div>
+        <aside class="readout" aria-live="polite">
+          <div>
+            <div class="readout-label" id="readout-label">Today</div>
+            <div class="readout-value" id="readout-value">–</div>
+            <div class="readout-unit" id="readout-unit">kcal</div>
+            <div class="readout-avg" id="readout-avg"></div>
+          </div>
+          <ul class="key" aria-label="Chart key">
+            <li><i class="key-day"></i>Each logged day</li>
+            <li><i class="key-avg"></i>7-day average</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
     <section class="heat" aria-labelledby="heat-title">
       <div class="heat-head">
-        <h2 id="heat-title">The last 12 months</h2>
-        <p class="heat-note">Each square is a day, shaded from fewer calories to more. Select a day to see what you ate.</p>
+        <h2 id="heat-title">The past year</h2>
+        <p class="note">Each square is a day, from fewer calories to more. Select one to open it.</p>
       </div>
       <div class="heat-scroll"><div id="heat-grid" class="heat-grid" role="grid" aria-label="Calories per day"></div></div>
       <div class="heat-legend" aria-hidden="true">
@@ -30,26 +69,23 @@
 
     <div class="columns">
       <section class="day" aria-labelledby="day-title">
-        <div class="day-nav">
-          <button type="button" class="icon" id="prev-day" aria-label="Previous day">‹</button>
+        <div class="day-head">
           <h2 id="day-title">Today</h2>
-          <button type="button" class="icon" id="next-day" aria-label="Next day">›</button>
-          <input type="date" id="day-input" aria-label="Pick a date">
+          <p class="day-total" id="day-total"></p>
         </div>
-        <p class="day-total" id="day-total"></p>
         <div id="entries"></div>
 
         <form id="log-form" class="log" autocomplete="off">
-          <h3 id="form-title">Add food</h3>
+          <h3 id="form-title">Log food</h3>
           <div class="field search">
             <label for="food-search">Food</label>
-            <input id="food-search" type="search" placeholder="Type any words, e.g. cheddar sharp" aria-autocomplete="list" aria-controls="food-results">
+            <input id="food-search" type="search" placeholder="Search foods, like sharp cheddar" aria-autocomplete="list" aria-controls="food-results">
             <ul id="food-results" role="listbox" hidden></ul>
           </div>
           <div class="row">
             <div class="field"><label for="servings" id="servings-label">Servings</label><input id="servings" type="number" min="0.01" step="0.01" value="1" required></div>
             <div class="field"><label for="meal">Meal</label>
-              <select id="meal"><option>breakfast</option><option>lunch</option><option>dinner</option><option>snack</option></select>
+              <select id="meal"><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option></select>
             </div>
           </div>
           <details id="manual">
@@ -62,42 +98,25 @@
           </details>
           <div class="field"><label for="notes">Notes</label><input id="notes" type="text" maxlength="300"></div>
           <div class="actions">
-            <button type="submit" id="submit-btn">Add to day</button>
+            <button type="submit" id="submit-btn">Log food</button>
             <button type="button" id="cancel-edit" class="quiet" hidden>Cancel edit</button>
           </div>
           <p id="form-msg" class="msg" role="status"></p>
         </form>
       </section>
 
-      <section class="range" aria-labelledby="range-title">
-        <div class="range-head">
-          <h2 id="range-title">Trends</h2>
-          <div class="chips" role="group" aria-label="Date range">
-            <button type="button" data-days="7">7 days</button>
-            <button type="button" data-days="30" aria-pressed="true">30 days</button>
-            <button type="button" data-days="90">90 days</button>
-            <button type="button" data-days="365">1 year</button>
-          </div>
-        </div>
+      <div class="side">
+        <section class="label" id="facts" aria-labelledby="facts-title" aria-live="polite"></section>
 
-        <div class="facts" id="facts" aria-live="polite"></div>
-
-        <div class="chart-block">
-          <div class="chart-head">
-            <h3>Daily totals with 7-day average</h3>
-            <select id="nutrient-pick" aria-label="Nutrient to chart"></select>
-          </div>
-          <div class="chart"><canvas id="daily-chart"></canvas></div>
-        </div>
-
-        <div class="chart-block">
-          <div class="chart-head"><h3>Where calories came from, by week</h3></div>
+        <section class="chart-block" aria-labelledby="macro-title">
+          <h3 id="macro-title">Where calories came from, by week</h3>
           <div class="chart"><canvas id="macro-chart"></canvas></div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   </main>
 
   <footer class="foot"><p id="engine-info"></p></footer>
+</div>
 </body>
 </html>

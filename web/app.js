@@ -90,8 +90,12 @@ async function loadDay() {
   const total = entries.reduce((s, e) => s + e.nutrients.calories, 0);
   const p = entries.reduce((s, e) => s + e.nutrients.protein_g, 0);
   $("day-total").innerHTML = entries.length
-    ? `<strong>${fmt(total)}</strong> kcal across ${entries.length} ${entries.length === 1 ? "entry" : "entries"}, ${fmt(p)} g protein`
+    ? `<strong>${fmt(total)}</strong> kcal, ${entries.length} ${entries.length === 1 ? "entry" : "entries"}, ${fmt(p)} g protein`
     : "";
+  const k = state.chartNutrient;
+  $("readout-label").textContent = $("day-title").textContent;
+  $("readout-value").textContent = entries.length ? fmt(entries.reduce((s, e) => s + (e.nutrients[k] || 0), 0)) : "–";
+  $("readout-unit").textContent = entries.length ? unitOf(k) : "nothing logged";
 
   const box = $("entries");
   box.replaceChildren();
@@ -134,7 +138,10 @@ function entryRow(e) {
 
   const kcal = document.createElement("div");
   kcal.className = "kcal";
-  kcal.textContent = `${fmt(e.nutrients.calories)} kcal`;
+  kcal.textContent = fmt(e.nutrients.calories);
+  const unit = document.createElement("small");
+  unit.textContent = "kcal";
+  kcal.append(unit);
 
   const tools = document.createElement("div");
   tools.className = "tools";
@@ -182,8 +189,8 @@ function resetForm() {
   $("log-form").reset();
   $("servings-label").textContent = "Servings";
   $("servings").value = "1";
-  $("form-title").textContent = "Add food";
-  $("submit-btn").textContent = "Add to day";
+  $("form-title").textContent = "Log food";
+  $("submit-btn").textContent = "Log food";
   $("cancel-edit").hidden = true;
   $("food-search").disabled = false;
   $("save-food").parentElement.hidden = false;
@@ -342,27 +349,38 @@ async function loadRange() {
 function renderFacts(s) {
   const st = s.stats;
   const avg = st.avg, n = st.logged_days;
-  const row = (label, value, cls = "") => `<dt class="${cls}">${label}</dt><dd class="${cls}">${value}</dd>`;
-  const macroKcal = avg.calories ? (g, per) => ` <small>${fmt((g * per / avg.calories) * 100)}% of kcal</small>` : () => "";
-  const day = (key, which) =>
-    s[which][key] ? `${fmt(st[which === "max_day" ? "max" : "min"][key])} kcal <small>${pretty(s[which][key])}</small>` : "–";
+  const g = (key, unit, digits = 0) => (n ? `${fmt(avg[key], digits)} ${unit}` : "–");
+  const pct = (key, per) => (n && avg.calories ? `${fmt(((avg[key] * per) / avg.calories) * 100)}% of kcal` : "");
+  const day = (which) => {
+    const date = s[which].calories;
+    if (!date) return ["–", ""];
+    return [`${fmt(st[which === "max_day" ? "max" : "min"].calories)} kcal`, pretty(date)];
+  };
+  const [hi, hiDate] = day("max_day");
+  const [lo, loDate] = day("min_day");
+  const row = (name, value, note = "", cls = "") =>
+    `<dt class="${cls}">${name} <span>${value}</span></dt><dd class="${cls.replace("sub", "")}">${note}</dd>`;
+  const span = state.rangeDays === 365 ? "year" : `${state.rangeDays} days`;
   $("facts").innerHTML = `
-    <div class="big"><span>Average per logged day</span><strong>${n ? `${fmt(avg.calories)}<small>kcal</small>` : "–"}</strong></div>
+    <h2 id="facts-title">Nutrition facts</h2>
+    <p class="sub-title">Last ${span}, per logged day</p>
+    <div class="bar" aria-hidden="true"></div>
+    <div class="cal"><span class="cal-name">Calories</span><span class="cal-value">${n ? fmt(avg.calories) : "–"}</span></div>
+    <div class="bar mid" aria-hidden="true"></div>
     <dl>
-      ${row("Days logged", `${n} <small>of ${s.days}</small>`)}
-      ${row("Total calories", `${fmt(st.sum.calories)} kcal`)}
-      ${row("Highest day", day("calories", "max_day"))}
-      ${row("Lowest day", day("calories", "min_day"), "thick")}
-      ${row("Protein", n ? `${fmt(avg.protein_g)} g${macroKcal(avg.protein_g, 4)}` : "–")}
-      ${row("Carbohydrates", n ? `${fmt(avg.carbs_g)} g${macroKcal(avg.carbs_g, 4)}` : "–")}
-      ${row('<span class="sub">Fiber</span>', n ? `${fmt(avg.fiber_g)} g` : "–")}
-      ${row('<span class="sub">Sugar</span>', n ? `${fmt(avg.sugar_g)} g` : "–")}
-      ${row("Fat", n ? `${fmt(avg.fat_g)} g${macroKcal(avg.fat_g, 9)}` : "–")}
-      ${row('<span class="sub">Saturated fat</span>', n ? `${fmt(avg.sat_fat_g)} g` : "–")}
-      ${row("Sodium", n ? `${fmt(avg.sodium_mg)} mg` : "–")}
-      ${row("Water", n ? `${fmt(avg.water_ml)} ml` : "–")}
+      ${row("Days logged", n, `of ${s.days}`)}
+      ${row("Highest day", hi, hiDate)}
+      ${row("Lowest day", lo, loDate, "thick")}
+      ${row("Total fat", g("fat_g", "g"), pct("fat_g", 9))}
+      ${row("Saturated fat", g("sat_fat_g", "g"), "", "sub")}
+      ${row("Sodium", g("sodium_mg", "mg"))}
+      ${row("Total carbohydrate", g("carbs_g", "g"), pct("carbs_g", 4))}
+      ${row("Dietary fiber", g("fiber_g", "g"), "", "sub")}
+      ${row("Total sugars", g("sugar_g", "g"), "", "sub")}
+      ${row("Protein", g("protein_g", "g"), pct("protein_g", 4), "heavy")}
+      ${row("Water", g("water_ml", "ml"), "", "last")}
     </dl>
-    <p class="empty" style="margin:.5rem 0 0;font-size:.85rem">Averages count only days with at least one entry.</p>`;
+    <p class="fine">Averages count only days with at least one entry.</p>`;
 }
 
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -385,44 +403,86 @@ function baseOptions(yTitle) {
   };
 }
 
-Chart.defaults.font.family = '"Lora", Georgia, serif';
+Chart.defaults.font.family = '"Spectral", Georgia, serif';
+Chart.defaults.font.size = 13;
 
 function draw(id, config) {
   if (state.charts[id]) state.charts[id].destroy();
   state.charts[id] = new Chart($(id), config);
 }
 
+// Draws chart-recorder grid paper inside the plot area: fine lines every
+// 12 px, heavier ones every 60 px, under the data.
+const recorderPaper = {
+  id: "recorderPaper",
+  beforeDraw(chart) {
+    const { ctx, chartArea: a } = chart;
+    if (!a) return;
+    ctx.save();
+    ctx.fillStyle = cssVar("--panel");
+    ctx.fillRect(a.left, a.top, a.width, a.height);
+    for (const [step, color] of [[12, cssVar("--grid-minor")], [60, cssVar("--grid-major")]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = a.left; x <= a.right; x += step) { ctx.moveTo(Math.round(x) + 0.5, a.top); ctx.lineTo(Math.round(x) + 0.5, a.bottom); }
+      for (let y = a.bottom; y >= a.top; y -= step) { ctx.moveTo(a.left, Math.round(y) + 0.5); ctx.lineTo(a.right, Math.round(y) + 0.5); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = cssVar("--paper-edge");
+    ctx.strokeRect(a.left + 0.5, a.top + 0.5, a.width - 1, a.height - 1);
+    ctx.restore();
+  },
+};
+
 function renderDaily(daily, rolling) {
   const k = state.chartNutrient;
+  const span = state.rangeDays === 365 ? "year" : `${state.rangeDays} days`;
+  $("strip-title").textContent = `${labelOf(k)}, last ${span}`;
+  const lastAvg = [...rolling].reverse().find((r) => r.avg !== null && r.avg !== undefined);
+  $("readout-avg").textContent = lastAvg ? `7-day average ${fmt(lastAvg.avg)} ${unitOf(k)}` : "";
+
   const short = (s) => pretty(s, { month: "short", day: "numeric" });
+  const opts = baseOptions(unitOf(k));
+  opts.scales.y.grid = { display: false };
+  opts.scales.y.border = { display: false };
+  opts.scales.x.border = { display: false };
+  opts.layout = { padding: { right: 8 } };
+  opts.plugins.legend = { display: false };
+  const many = daily.length > 120;
   draw("daily-chart", {
-    type: "bar",
+    type: "line",
     data: {
       labels: daily.map((d) => short(d.start)),
       datasets: [
         {
-          type: "bar",
           label: `${labelOf(k)} per day`,
           data: daily.map((d) => (d.stats.logged_days ? d.stats.sum[k] : null)),
-          backgroundColor: cssVar("--bar-context"),
-          borderRadius: 0,
-          borderSkipped: "bottom",
-          order: 2,
+          borderColor: cssVar("--bright"),
+          backgroundColor: cssVar("--bright"),
+          borderWidth: many ? 1.25 : 2,
+          pointRadius: daily.length <= 31 ? 2.5 : 0,
+          pointStyle: "rect",
+          pointHoverRadius: 5,
+          spanGaps: false,
+          tension: 0,
+          order: 1,
         },
         {
-          type: "line",
           label: "7-day average",
           data: rolling.map((r) => r.avg),
           borderColor: cssVar("--avg-line"),
           backgroundColor: cssVar("--avg-line"),
-          borderWidth: 2,
+          borderWidth: 4,
           pointRadius: 0,
           spanGaps: true,
-          order: 1,
+          tension: 0,
+          order: 2,
         },
       ],
     },
-    options: baseOptions(unitOf(k)),
+    options: opts,
+    plugins: [recorderPaper],
   });
 }
 
@@ -433,7 +493,7 @@ function renderMacros(buckets) {
   opts.scales.x.stacked = true;
   opts.scales.y.stacked = true;
   // 2px surface gap between stacked segments so they read as separate parts.
-  const gap = { borderColor: cssVar("--panel"), borderWidth: { top: 2 }, borderSkipped: "bottom" };
+  const gap = { borderColor: cssVar("--paper"), borderWidth: { top: 2 }, borderSkipped: "bottom" };
   opts.plugins.tooltip = { callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.parsed.y)} kcal` } };
   draw("macro-chart", {
     type: "bar",
@@ -471,7 +531,7 @@ async function boot() {
 
   const pick = $("nutrient-pick");
   for (const n of state.nutrients) pick.add(new Option(`${n.label} (${n.unit})`, n.key));
-  pick.addEventListener("change", () => { state.chartNutrient = pick.value; loadRange(); });
+  pick.addEventListener("change", () => { state.chartNutrient = pick.value; loadRange(); loadDay(); });
 
   for (const b of document.querySelectorAll(".chips button")) {
     b.addEventListener("click", () => {
