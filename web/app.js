@@ -385,6 +385,8 @@ function baseOptions(yTitle) {
   };
 }
 
+Chart.defaults.font.family = '"Lora", Georgia, serif';
+
 function draw(id, config) {
   if (state.charts[id]) state.charts[id].destroy();
   state.charts[id] = new Chart($(id), config);

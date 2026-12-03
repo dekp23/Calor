@@ -152,7 +152,7 @@ include/calor/   segment_tree.hpp, food_trie.hpp, nutrients.hpp (fields and date
                  storage.hpp, tracker.hpp
 src/             storage.cpp (SQLite), tracker.cpp (engine), main.cpp (HTTP server),
                  usda_import.cpp (CSV reader, FoodData Central mapping), import_usda.cpp (CLI)
-web/             index.html, app.js, style.css, vendor/ (Chart.js, Archivo font)
+web/             index.html, app.js, style.css, vendor/ (Chart.js, Lora font)
 tests/           test_core.cpp (tree vs naive scan, trie, dates), test_tracker.cpp,
                  test_usda.cpp, fixtures/usda (includes a real SR Legacy record)
 bench/           benchmark.cpp, plot.py, results
@@ -165,4 +165,4 @@ To track another nutrient, append it to `kNutrients` in [`include/calor/nutrient
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Vendored: cpp-httplib (MIT), Chart.js (MIT), Archivo font (SIL OFL 1.1).
+MIT, see [LICENSE](LICENSE). Vendored: cpp-httplib (MIT), Chart.js (MIT), Lora font (SIL OFL 1.1).
