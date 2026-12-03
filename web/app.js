@@ -405,7 +405,7 @@ function renderDaily(daily, rolling) {
           label: `${labelOf(k)} per day`,
           data: daily.map((d) => (d.stats.logged_days ? d.stats.sum[k] : null)),
           backgroundColor: cssVar("--bar-context"),
-          borderRadius: { topLeft: 3, topRight: 3 },
+          borderRadius: 0,
           borderSkipped: "bottom",
           order: 2,
         },
