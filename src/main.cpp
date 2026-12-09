@@ -378,6 +378,7 @@ int main(int argc, char** argv) {
 
     if (!svr.set_mount_point("/", web))
         std::cerr << "warning: web directory '" << web << "' not found; only the API is served\n";
+    svr.set_file_extension_and_mimetype_mapping("webmanifest", "application/manifest+json");
 
     if (!svr.bind_to_port(host, port)) {
         std::cerr << "could not listen on " << host << ":" << port
