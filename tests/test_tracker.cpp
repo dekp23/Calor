@@ -1,7 +1,9 @@
 // Tests for SQLite storage and the Tracker engine, including that the
 // segment tree always agrees with totals computed straight from SQLite.
+#include <calor/example_data.hpp>
 #include <calor/tracker.hpp>
 
+#include <cmath>
 #include <cstdio>
 #include <random>
 #include <string>
@@ -164,6 +166,43 @@ TEST(tree_matches_sqlite_after_random_ops_and_reopen) {
         if (direct) CHECK_NEAR(viaTree.sum[0], (*direct)[0]);
     }
     for (const char* suffix : {"", "-wal", "-shm"}) std::remove((std::string(path) + suffix).c_str());
+}
+
+TEST(example_data_is_plausible_and_consistent) {
+    Tracker t(":memory:");
+    const std::int64_t last = D + 27;
+    const auto r = seedExampleData(t, 28, last);
+    CHECK(r.foods_added > 30);
+    CHECK(r.entries_added > 28 * 8);
+    CHECK(r.days_logged >= 20 && r.days_logged <= 28);
+    CHECK(t.loggedRange() && t.loggedRange()->first >= D && t.loggedRange()->second <= last);
+
+    // Every day lands in a believable range for an adult.
+    const auto s = t.stats(D, last);
+    CHECK(s.stats.count == r.days_logged);
+    CHECK(s.stats.min[0] > 1200 && s.stats.max[0] < 4000);
+    CHECK(s.stats.avg(0) > 1700 && s.stats.avg(0) < 3000);
+
+    // Entries from saved foods carry exactly servings x per-serving values.
+    std::size_t fromFoods = 0;
+    for (std::int64_t d = D; d <= last; ++d)
+        for (const Entry& e : t.entriesOnDay(d)) {
+            CHECK(e.notes == "example data");
+            if (!e.food_id) continue;
+            ++fromFoods;
+            const auto f = t.getFood(*e.food_id);
+            CHECK(f && f->source == "Example data" && f->name == e.name);
+            for (std::size_t j = 0; j < kNumNutrients; ++j)
+                CHECK(std::fabs(e.nutrients[j] - f->per_serving[j] * e.servings) < 0.051);
+        }
+    CHECK(fromFoods > 0);
+
+    // Search finds the example foods.
+    CHECK(!t.searchFoods("salmon", 5).empty());
+
+    // A second run does nothing: the database already has entries.
+    const auto again = seedExampleData(t, 28, last);
+    CHECK(again.entries_added == 0 && again.foods_added == 0);
 }
 
 CALOR_TEST_MAIN

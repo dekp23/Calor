@@ -1,9 +1,10 @@
 // Calor HTTP server: JSON API over the Tracker plus the static web UI.
 //
 //   calor [--db calor.db] [--host 0.0.0.0] [--port 8080] [--web web]
-//         [--seed-demo DAYS]
+//         [--seed-demo DAYS] [--seed-example DAYS]
 //
 // Requests are form- or query-encoded; responses are JSON.
+#include <calor/example_data.hpp>
 #include <calor/tracker.hpp>
 
 #include "httplib.h"
@@ -203,7 +204,7 @@ void seedDemo(Tracker& t, int days) {
 
 int main(int argc, char** argv) {
     std::string db = "calor.db", host = "0.0.0.0", web = "web";
-    int port = 8080, seed = 0;
+    int port = 8080, seed = 0, example = 0;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&]() -> std::string {
@@ -215,14 +216,23 @@ int main(int argc, char** argv) {
         else if (a == "--port") port = std::stoi(next());
         else if (a == "--web") web = next();
         else if (a == "--seed-demo") seed = std::stoi(next());
+        else if (a == "--seed-example") example = std::stoi(next());
         else {
-            std::cerr << "usage: calor [--db FILE] [--host H] [--port P] [--web DIR] [--seed-demo DAYS]\n";
+            std::cerr << "usage: calor [--db FILE] [--host H] [--port P] [--web DIR] [--seed-demo DAYS] [--seed-example DAYS]\n";
             return a == "--help" || a == "-h" ? 0 : 2;
         }
     }
 
     Tracker tracker(db);
     if (seed > 0) seedDemo(tracker, seed);
+    if (example > 0) {
+        const auto r = seedExampleData(tracker, example, todayDay());
+        if (r.entries_added == 0)
+            std::cout << "Database already has entries; skipping --seed-example.\n";
+        else
+            std::cout << "Seeded " << r.entries_added << " example entries on " << r.days_logged << " of the last "
+                      << example << " days (" << r.foods_added << " example foods saved).\n";
+    }
 
     httplib::Server svr;
 

@@ -24,7 +24,7 @@ target_link_libraries(test_core PRIVATE calor_core)
 add_test(NAME core COMMAND test_core)
 
 # Engine: SQLite storage + tracker.
-add_library(calor_engine STATIC src/storage.cpp src/tracker.cpp src/usda_import.cpp)
+add_library(calor_engine STATIC src/storage.cpp src/tracker.cpp src/usda_import.cpp src/example_data.cpp)
 target_link_libraries(calor_engine PUBLIC calor_core SQLite::SQLite3 Threads::Threads)
 
 add_executable(test_tracker tests/test_tracker.cpp)

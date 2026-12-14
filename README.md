@@ -50,7 +50,14 @@ ctest --test-dir build-release --output-on-failure
 
 For a demo with data already in it, add `--seed-demo 120` to fill an empty database with 120 days of synthetic entries (named "Demo breakfast" and so on, so they are easy to tell apart from real data). Use a separate database file for this.
 
-Options: `--db FILE` (default `calor.db`), `--host` (default `0.0.0.0`), `--port` (default `8080`), `--web DIR` (default `web`), `--seed-demo DAYS`.
+For a demo that looks like real use, add `--seed-example 28` instead. It saves 42 common foods (oats, eggs, chicken breast, pizza, water and so on) with typical per-serving values, then logs four weeks of breakfasts, lunches, dinners, snacks and water from them, ending today. About 1 day in 14 is left unlogged, and a few entries are typed in by hand without a saved food. Days average about 1,900 kcal (from about 1,000 to 2,800). The foods show as "Example data" in search and every entry has the note "example data". The data is the same on every run, and nothing is added if the database already has entries.
+
+```bash
+./build-release/calor --db example.db --seed-example 28
+# open http://localhost:8080 and pick any of the last 28 days
+```
+
+Options: `--db FILE` (default `calor.db`), `--host` (default `0.0.0.0`), `--port` (default `8080`), `--web DIR` (default `web`), `--seed-demo DAYS`, `--seed-example DAYS`.
 
 ### With Docker (optional)
 
@@ -88,6 +95,8 @@ Add `--types branded_food` after `calor-import-usda` for Branded Foods; that imp
 ```bash
 docker compose run --rm -p 8090:8080 calor calor --db /data/demo.db --web /app/web --host 0.0.0.0 --seed-demo 120
 ```
+
+Use `--seed-example 28` (and another file, such as `/data/example.db`) for the realistic example foods and meals instead.
 
 **Other base images:** the image defaults to `debian:bookworm-slim`. Any Debian or Ubuntu base with the same package names works, for example `docker build --build-arg BASE=ubuntu:24.04 -t calor .`. It builds natively on ARM64 (Raspberry Pi, Apple Silicon) and x86-64; for one image covering both, use `docker buildx build --platform linux/amd64,linux/arm64`.
 
@@ -149,9 +158,10 @@ Errors return `{"error": "..."}` with status 400 (bad input), 404 (no such id) o
 
 ```
 include/calor/   segment_tree.hpp, food_trie.hpp, nutrients.hpp (fields and dates),
-                 storage.hpp, tracker.hpp
+                 storage.hpp, tracker.hpp, example_data.hpp
 src/             storage.cpp (SQLite), tracker.cpp (engine), main.cpp (HTTP server),
-                 usda_import.cpp (CSV reader, FoodData Central mapping), import_usda.cpp (CLI)
+                 usda_import.cpp (CSV reader, FoodData Central mapping), import_usda.cpp (CLI),
+                 example_data.cpp (foods and meals for --seed-example)
 web/             index.html, app.js, style.css, vendor/ (Chart.js, Spectral font)
 tests/           test_core.cpp (tree vs naive scan, trie, dates), test_tracker.cpp,
                  test_usda.cpp, fixtures/usda (includes a real SR Legacy record)
