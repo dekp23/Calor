@@ -148,7 +148,7 @@ All responses are JSON. Write requests take form-encoded fields. Dates are `YYYY
 | `GET /api/entries?date=` | Entries on one day |
 | `POST /api/entries` | Log `food_id` + `servings`, or a one-off `name` + nutrient totals; plus `date`, `meal`, `notes` |
 | `POST /api/entries/{id}`, `DELETE /api/entries/{id}` | Edit or delete an entry |
-| `GET /api/stats?from=&to=` | Sum, average, min, max and the highest and lowest day for each nutrient |
+| `GET /api/stats?from=&to=` | Sum, average, min, max and the highest and lowest day for each nutrient, plus `elapsed_ns`, the server time for the query |
 | `GET /api/series?from=&to=&bucket=day\|week\|month` | One stats object per bucket |
 | `GET /api/rolling?from=&to=&window=7&nutrient=calories` | Rolling average over logged days |
 

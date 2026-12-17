@@ -201,3 +201,116 @@ button.quiet { min-height: 44px; background: none; border: 1px solid var(--edge)
 .foot { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--hair); color: var(--muted); font-size: 0.85rem; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- Summary cube: six faces of the selected range, turned like a menu cube ---- */
+.side { min-width: 0; }
+.cube-block { --w: 480px; --h: 640px; min-width: 0; width: 100%; }
+.stage {
+  position: relative;
+  width: var(--w);
+  max-width: 100%;
+  height: calc(var(--h) + 40px);
+  perspective: 1700px;
+  perspective-origin: 50% 35%;
+  touch-action: pan-y;
+  cursor: grab;
+  outline-offset: 6px;
+}
+.stage.dragging { cursor: grabbing; }
+.cube {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: var(--w);
+  height: var(--h);
+  transform-style: preserve-3d;
+  transform: translateZ(var(--depth, calc(var(--w) / -2))) var(--drag, rotate3d(0, 0, 1, 0deg)) var(--rot, matrix3d(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1));
+  transition: transform 640ms cubic-bezier(0.3, 1.45, 0.55, 1);
+}
+.stage.dragging .cube { transition: none; }
+.cube.flipping { transition: transform 420ms cubic-bezier(0.45, 0, 0.2, 1); }
+.face {
+  position: absolute;
+  inset: 0;
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  backface-visibility: hidden;
+  background:
+    linear-gradient(160deg, #1d2e52 0%, #13213c 45%, #0c172b 100%);
+  border: 1px solid #4a6190;
+  border-top-color: #7f97c6;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 -40px 60px rgba(0, 0, 0, 0.35);
+  padding: 1rem 1.1rem;
+  filter: brightness(var(--shade, 1));
+  transition: filter 640ms ease;
+}
+/* Gloss: a soft sheen that fades from the top-left, plus a faint glow along the top edge. */
+.face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(150deg,
+      rgba(255, 255, 255, 0.17) 0%,
+      rgba(255, 255, 255, 0.11) 14%,
+      rgba(255, 255, 255, 0.06) 28%,
+      rgba(255, 255, 255, 0.025) 42%,
+      rgba(255, 255, 255, 0) 58%),
+    radial-gradient(90% 45% at 30% -8%, rgba(170, 196, 255, 0.16), rgba(170, 196, 255, 0) 70%),
+    linear-gradient(to top, rgba(140, 170, 235, 0.06), rgba(140, 170, 235, 0) 22%);
+  background-size: 140% 100%, 100% 100%, 100% 100%;
+  background-position: calc(30% + var(--sheen, 0px)) 0, 0 0, 0 0;
+  background-repeat: no-repeat;
+  transition: background-position 640ms ease;
+}
+.face > * { position: relative; }
+.face[data-face="0"] { transform: translateZ(calc(var(--w) / 2)); }
+.face[data-face="1"] { transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); }
+.face[data-face="2"] { transform: rotateY(180deg) translateZ(calc(var(--w) / 2)); }
+.face[data-face="3"] { transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); }
+.face-top, .face-bottom { height: var(--w); top: calc((var(--h) - var(--w)) / 2); }
+.face-top { transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); }
+.face-bottom { transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); }
+.floor {
+  position: absolute;
+  left: 8%; right: 8%;
+  top: calc(var(--h) + 6px);
+  height: 26px;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+  pointer-events: none;
+}
+.label.face { border: 3px solid var(--ink); padding: 0.7rem 1rem 0.9rem; }
+.label.face dt, .label.face dd { padding: 0.3rem 0; }
+
+.face h2 { font-size: 1.9rem; font-weight: 800; line-height: 1.05; }
+.face .sub-title { margin: 0.15rem 0 0.9rem; color: var(--muted); font-size: 0.95rem; }
+.face .big { font-size: 3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.face table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.face th, .face td { padding: 0.32rem 0; border-bottom: 1px solid var(--hair-2); text-align: right; font-weight: 400; }
+.face th:first-child, .face td:first-child { text-align: left; }
+.face thead th { color: var(--muted); font-size: 0.85rem; }
+.face tbody th { font-weight: 700; }
+.face .fine { margin: 0.7rem 0 0; color: var(--muted); font-size: 0.85rem; }
+.face button.date { font-size: 0.85rem; color: var(--muted); margin-left: 0.3rem; border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.face button.date:hover { color: var(--bright); }
+.split { display: flex; height: 18px; margin: 0.4rem 0 1rem; gap: 2px; }
+.split i { display: block; height: 100%; }
+.meter { height: 8px; background: var(--hair); margin-top: 0.2rem; }
+.meter i { display: block; height: 100%; background: var(--bright); max-width: 100%; }
+.meter.over i { background: var(--avg-line); }
+.limit { padding: 0.55rem 0; border-bottom: 1px solid var(--hair-2); }
+.limit .row { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+.limit .row span { color: var(--muted); font-size: 0.9rem; }
+.stat-list { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.stat-list dt, .stat-list dd { margin: 0; padding: 0.4rem 0; border-bottom: 1px solid var(--hair-2); }
+.stat-list dd { text-align: right; font-variant-numeric: tabular-nums; }
+
+.cube-tabs { display: flex; flex-wrap: wrap; margin-top: 0.5rem; }
+.cube-tabs button { min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--ink); background: var(--paper); font-size: 0.9rem; margin: 0 -1px -1px 0; }
+.cube-tabs button:hover { background: var(--hover); }
+.cube-tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cube, .face, .face::before { transition: none !important; }
+}
