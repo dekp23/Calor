@@ -243,16 +243,23 @@ button.quiet { min-height: 44px; background: none; border: 1px solid var(--edge)
   filter: brightness(var(--shade, 1));
   transition: filter 640ms ease;
 }
-/* Gloss: a sharp-edged highlight across the top-left, like lacquered plastic. */
+/* Gloss: a soft sheen that fades from the top-left, plus a faint glow along the top edge. */
 .face::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(128deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.09) 34%, rgba(255, 255, 255, 0) 34.4%),
-    radial-gradient(120% 60% at 20% 0%, rgba(160, 190, 255, 0.12), transparent 60%);
-  background-position: var(--sheen, 0px) 0;
+    linear-gradient(150deg,
+      rgba(255, 255, 255, 0.17) 0%,
+      rgba(255, 255, 255, 0.11) 14%,
+      rgba(255, 255, 255, 0.06) 28%,
+      rgba(255, 255, 255, 0.025) 42%,
+      rgba(255, 255, 255, 0) 58%),
+    radial-gradient(90% 45% at 30% -8%, rgba(170, 196, 255, 0.16), rgba(170, 196, 255, 0) 70%),
+    linear-gradient(to top, rgba(140, 170, 235, 0.06), rgba(140, 170, 235, 0) 22%);
+  background-size: 140% 100%, 100% 100%, 100% 100%;
+  background-position: calc(30% + var(--sheen, 0px)) 0, 0 0, 0 0;
   background-repeat: no-repeat;
   transition: background-position 640ms ease;
 }

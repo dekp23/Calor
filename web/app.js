@@ -500,7 +500,8 @@ const cube = {
       if (i <= 3) facing = Math.cos(((yawDeg + 90 * i) * Math.PI) / 180) * Math.cos((pitchDeg * Math.PI) / 180);
       else facing = Math.sin(((i === 4 ? -pitchDeg : pitchDeg) * Math.PI) / 180);
       f.style.setProperty("--shade", (0.45 + 0.55 * Math.max(0, facing)).toFixed(3));
-      f.style.setProperty("--sheen", `${Math.round(yawDeg * 0.6)}px`);
+      const turn = ((((yawDeg + 90 * (i <= 3 ? i : 0)) % 360) + 540) % 360) - 180; // this face's angle, -180..180
+      f.style.setProperty("--sheen", `${Math.round(turn * 0.5)}px`);
       const on = i === this.face;
       f.toggleAttribute("inert", !on);
       f.setAttribute("aria-hidden", on ? "false" : "true");
