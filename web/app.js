@@ -467,41 +467,64 @@ function renderFaces(s, span) {
     <p class="fine">One range query gives the sum, minimum, maximum and count for all 9 nutrients; the highest and lowest days come from a descent of the same tree. Both take O(log n).</p>`;
 }
 
+// The cube's orientation is a 3x3 rotation matrix in CSS axes (x right, y down,
+// z toward the viewer). Each turn multiplies it by a 90-degree rotation about a
+// screen axis, so the cube can be turned in any direction. After a turn, if the
+// face in front is sideways or upside down, a second turn about the viewing axis
+// sets it upright.
+const ROT = {
+  x: (d) => { const c = Math.round(Math.cos(d * Math.PI / 180)), s = Math.round(Math.sin(d * Math.PI / 180)); return [[1, 0, 0], [0, c, -s], [0, s, c]]; },
+  y: (d) => { const c = Math.round(Math.cos(d * Math.PI / 180)), s = Math.round(Math.sin(d * Math.PI / 180)); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; },
+  z: (d) => { const c = Math.round(Math.cos(d * Math.PI / 180)), s = Math.round(Math.sin(d * Math.PI / 180)); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; },
+};
+const mul = (A, B) => A.map((row) => [0, 1, 2].map((j) => row[0] * B[0][j] + row[1] * B[1][j] + row[2] * B[2][j]));
+const apply3 = (M, v) => M.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+const IDENTITY = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+// Each face's outward normal and its "up" direction, in the cube's own axes.
+const FACES = [
+  { n: [0, 0, 1], up: [0, -1, 0] }, { n: [1, 0, 0], up: [0, -1, 0] }, { n: [0, 0, -1], up: [0, -1, 0] },
+  { n: [-1, 0, 0], up: [0, -1, 0] }, { n: [0, -1, 0], up: [0, 0, -1] }, { n: [0, 1, 0], up: [0, 0, 1] },
+];
+const UPRIGHT = [IDENTITY, ROT.y(-90), ROT.y(180), ROT.y(90), ROT.x(-90), ROT.x(90)];
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 const cube = {
-  yaw: 0, pitch: 0, face: 0,
-  sideOf: (yaw) => ((yaw % 4) + 4) % 4,
+  M: IDENTITY, face: 0, flipTimer: null,
+  frontFace(M = this.M) { return FACES.findIndex((f) => apply3(M, f.n)[2] > 0.5); },
   show(face, { focus = false } = {}) {
-    if (face <= 3) {
-      if (this.pitch !== 0) this.yaw = Math.round(this.yaw / 4) * 4 + face;
-      else { let d = face - this.sideOf(this.yaw); if (d > 2) d -= 4; if (d < -2) d += 4; this.yaw += d; }
-      this.pitch = 0;
-    } else {
-      this.yaw = Math.round(this.yaw / 4) * 4;
-      this.pitch = face === 4 ? -1 : 1;
-    }
-    this.face = face;
+    this.M = UPRIGHT[face];
     this.apply();
     if (focus) $(`tab-${face}`).focus();
   },
-  turn(dx, dy) {
-    if (dy) { const p = Math.max(-1, Math.min(1, this.pitch + dy)); if (p === 0) this.show(this.sideOf(Math.round(this.yaw / 4) * 4)); else this.show(p < 0 ? 4 : 5); return; }
-    if (this.pitch !== 0) { this.show(0); return; }
-    this.yaw += dx; this.show(this.sideOf(this.yaw));
+  // Turn 90 degrees about a screen axis ("x" or "y"), then set the front face upright.
+  turn(axis, deg) {
+    this.M = mul(ROT[axis](deg), this.M);
+    this.apply();
+    const up = apply3(this.M, FACES[this.face].up);
+    const roll = Math.round((Math.atan2(-1, 0) - Math.atan2(up[1], up[0])) * 180 / Math.PI / 90) * 90;
+    clearTimeout(this.flipTimer);
+    if (roll % 360 === 0) return;
+    const flip = () => {
+      const el = $("cube");
+      el.classList.add("flipping");
+      this.M = mul(ROT.z(roll), this.M);
+      this.apply();
+      this.flipTimer = setTimeout(() => el.classList.remove("flipping"), 450);
+    };
+    if (reducedMotion()) flip(); else this.flipTimer = setTimeout(flip, 520);
   },
-  apply(liveX = 0, liveY = 0) {
-    const el = $("cube");
-    const yawDeg = -90 * this.yaw + liveX, pitchDeg = 90 * this.pitch + liveY;
-    el.style.setProperty("--yaw", `${yawDeg}deg`);
-    el.style.setProperty("--pitch", `${pitchDeg}deg`);
-    // Light from the upper left: faces turned away from the viewer darken.
+  apply(drag = null) {
+    const el = $("cube"), M = this.M;
+    this.face = this.frontFace();
+    const tall = this.face <= 3;
+    el.style.setProperty("--depth", tall ? "calc(var(--w) / -2)" : "calc(var(--h) / -2)");
+    el.style.setProperty("--rot", `matrix3d(${[0, 1, 2].map((j) => `${M[0][j]},${M[1][j]},${M[2][j]},0`).join(",")},0,0,0,1)`);
+    el.style.setProperty("--drag", drag ? `rotate3d(${drag.x},${drag.y},0,${drag.deg}deg)` : "rotate3d(0,0,1,0deg)");
+    if (drag) return;
     for (const f of document.querySelectorAll("#cube .face")) {
-      const i = Number(f.dataset.face);
-      let facing;
-      if (i <= 3) facing = Math.cos(((yawDeg + 90 * i) * Math.PI) / 180) * Math.cos((pitchDeg * Math.PI) / 180);
-      else facing = Math.sin(((i === 4 ? -pitchDeg : pitchDeg) * Math.PI) / 180);
-      f.style.setProperty("--shade", (0.45 + 0.55 * Math.max(0, facing)).toFixed(3));
-      const turn = ((((yawDeg + 90 * (i <= 3 ? i : 0)) % 360) + 540) % 360) - 180; // this face's angle, -180..180
-      f.style.setProperty("--sheen", `${Math.round(turn * 0.5)}px`);
+      const i = Number(f.dataset.face), n = apply3(M, FACES[i].n);
+      f.style.setProperty("--shade", (0.45 + 0.55 * Math.max(0, n[2])).toFixed(3));
+      f.style.setProperty("--sheen", `${Math.round(-n[0] * 90)}px`);
       const on = i === this.face;
       f.toggleAttribute("inert", !on);
       f.setAttribute("aria-hidden", on ? "false" : "true");
@@ -533,7 +556,7 @@ function setupCube() {
     if (step) { e.preventDefault(); cube.show((cube.face + step + 6) % 6, { focus: true }); }
   });
   stage.addEventListener("keydown", (e) => {
-    const m = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const m = { ArrowRight: ["y", -90], ArrowLeft: ["y", 90], ArrowUp: ["x", -90], ArrowDown: ["x", 90] }[e.key];
     if (m) { e.preventDefault(); cube.turn(m[0], m[1]); }
   });
   stage.addEventListener("click", (e) => {
@@ -550,19 +573,20 @@ function setupCube() {
     if (!start || e.pointerId !== start.id) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (!start.moved && Math.hypot(dx, dy) < 6) return;
-    if (!start.moved) { start.moved = true; stage.setPointerCapture(e.pointerId); stage.classList.add("dragging"); start.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; }
-    if (start.axis === "x") cube.apply(dx * 0.35, 0);
-    else cube.apply(0, -dy * 0.35);
+    if (!start.moved) { start.moved = true; stage.setPointerCapture(e.pointerId); stage.classList.add("dragging"); }
+    // Rotate about the axis at right angles to the drag, so any direction works.
+    const len = Math.hypot(dx, dy);
+    cube.apply({ x: (-dy / len).toFixed(4), y: (dx / len).toFixed(4), deg: (len * 0.35).toFixed(1) });
   });
   const end = (e) => {
     if (!start || e.pointerId !== start.id) return;
-    const dx = e.clientX - start.x, dy = e.clientY - start.y, axis = start.axis, moved = start.moved;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y, moved = start.moved;
     start = null;
     stage.classList.remove("dragging");
     if (!moved) return;
-    if (axis === "x" && Math.abs(dx) > 40) cube.turn(dx < 0 ? 1 : -1, 0);
-    else if (axis === "y" && Math.abs(dy) > 40) cube.turn(0, dy < 0 ? 1 : -1);
-    else cube.apply();
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 40) cube.apply();
+    else if (Math.abs(dx) >= Math.abs(dy)) cube.turn("y", dx > 0 ? 90 : -90);
+    else cube.turn("x", dy > 0 ? -90 : 90);
   };
   stage.addEventListener("pointerup", end);
   stage.addEventListener("pointercancel", end);

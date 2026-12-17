@@ -223,10 +223,11 @@ button.quiet { min-height: 44px; background: none; border: 1px solid var(--edge)
   width: var(--w);
   height: var(--h);
   transform-style: preserve-3d;
-  transform: translateZ(calc(var(--w) / -2)) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+  transform: translateZ(var(--depth, calc(var(--w) / -2))) var(--drag, rotate3d(0, 0, 1, 0deg)) var(--rot, matrix3d(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1));
   transition: transform 640ms cubic-bezier(0.3, 1.45, 0.55, 1);
 }
 .stage.dragging .cube { transition: none; }
+.cube.flipping { transition: transform 420ms cubic-bezier(0.45, 0, 0.2, 1); }
 .face {
   position: absolute;
   inset: 0;
