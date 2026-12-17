@@ -112,7 +112,27 @@
       </section>
 
       <div class="side">
-        <section class="label" id="facts" aria-labelledby="facts-title" aria-live="polite"></section>
+        <section class="cube-block" aria-label="Range summary">
+          <div class="stage" id="cube-stage" tabindex="0" aria-label="Range summary cube. Use the arrow keys or the buttons below to turn it.">
+            <div class="cube" id="cube">
+              <section class="face label" id="facts" data-face="0" role="tabpanel" aria-labelledby="tab-0"></section>
+              <section class="face" id="face-macros" data-face="1" role="tabpanel" aria-labelledby="tab-1"></section>
+              <section class="face" id="face-highs" data-face="2" role="tabpanel" aria-labelledby="tab-2"></section>
+              <section class="face" id="face-limits" data-face="3" role="tabpanel" aria-labelledby="tab-3"></section>
+              <section class="face face-top" id="face-water" data-face="4" role="tabpanel" aria-labelledby="tab-4"></section>
+              <section class="face face-bottom" id="face-engine" data-face="5" role="tabpanel" aria-labelledby="tab-5"></section>
+            </div>
+            <div class="floor" aria-hidden="true"></div>
+          </div>
+          <div class="cube-tabs" role="tablist" aria-label="Cube faces">
+            <button type="button" role="tab" id="tab-0" data-face="0">Label</button>
+            <button type="button" role="tab" id="tab-1" data-face="1">Macros</button>
+            <button type="button" role="tab" id="tab-2" data-face="2">Highs and lows</button>
+            <button type="button" role="tab" id="tab-3" data-face="3">Limits</button>
+            <button type="button" role="tab" id="tab-4" data-face="4">Water</button>
+            <button type="button" role="tab" id="tab-5" data-face="5">Engine</button>
+          </div>
+        </section>
 
         <section class="chart-block" aria-labelledby="macro-title">
           <h3 id="macro-title">Where calories came from, by week</h3>

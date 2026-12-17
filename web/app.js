@@ -381,6 +381,190 @@ function renderFacts(s) {
       ${row("Water", g("water_ml", "ml"), "", "last")}
     </dl>
     <p class="fine">Averages count only days with at least one entry.</p>`;
+  renderFaces(s, span);
+}
+
+// ---------- Summary cube: the other five faces ----------
+// FDA Daily Values on a 2,000 kcal diet (21 CFR 101.9).
+const DAILY_VALUES = { fiber_g: 28, sat_fat_g: 20, sodium_mg: 2300 };
+
+function renderFaces(s, span) {
+  const st = s.stats, avg = st.avg, n = st.logged_days;
+  const has = (v) => n && v !== null && v !== undefined;
+
+  // Macros
+  const kcal = { protein_g: 4, carbs_g: 4, fat_g: 9 };
+  const parts = Object.entries(kcal).map(([k, per]) => ({ k, g: n ? avg[k] : 0, c: n ? avg[k] * per : 0 }));
+  const total = parts.reduce((t, p) => t + p.c, 0);
+  const color = { protein_g: "--s-protein", carbs_g: "--s-carbs", fat_g: "--s-fat" };
+  $("face-macros").innerHTML = `
+    <h2>Macros</h2>
+    <p class="sub-title">Last ${span}, per logged day</p>
+    <div class="split" role="img" aria-label="Share of calories from protein, carbohydrates and fat">
+      ${parts.map((p) => `<i style="flex:${total ? p.c / total : 1};background:var(${color[p.k]})"></i>`).join("")}
+    </div>
+    <table>
+      <thead><tr><th scope="col">Nutrient</th><th scope="col">Grams</th><th scope="col">Calories</th><th scope="col">Share</th></tr></thead>
+      <tbody>${parts.map((p) => `<tr><th scope="row"><i style="display:inline-block;width:10px;height:10px;margin-right:6px;background:var(${color[p.k]})"></i>${labelOf(p.k)}</th>
+        <td>${n ? fmt(p.g) + " g" : "–"}</td><td>${n ? fmt(p.c) : "–"}</td><td>${total ? fmt((p.c / total) * 100) + "%" : "–"}</td></tr>`).join("")}</tbody>
+    </table>
+    <p class="fine">Calories from 4 kcal per gram of protein and carbohydrate and 9 per gram of fat, so the shares can differ slightly from logged calories.</p>`;
+
+  // Highs and lows
+  const dateBtn = (d) => (d ? `<button type="button" class="date" data-date="${d}">${pretty(d, { month: "short", day: "numeric" })}</button>` : "");
+  $("face-highs").innerHTML = `
+    <h2>Highs and lows</h2>
+    <p class="sub-title">Last ${span}, in each nutrient's unit. Select a date to open that day.</p>
+    <table>
+      <thead><tr><th scope="col">Nutrient</th><th scope="col">Highest</th><th scope="col">Lowest</th></tr></thead>
+      <tbody>${state.nutrients.map((nu) => `<tr><th scope="row">${nu.label}</th>
+        <td>${has(st.max[nu.key]) ? fmt(st.max[nu.key]) : "–"} ${dateBtn(s.max_day[nu.key])}</td>
+        <td>${has(st.min[nu.key]) ? fmt(st.min[nu.key]) : "–"} ${dateBtn(s.min_day[nu.key])}</td></tr>`).join("")}</tbody>
+    </table>`;
+
+  // Limits and targets
+  const limit = (key, label, note) => {
+    const dv = DAILY_VALUES[key], v = n ? avg[key] : null, pct = v === null ? 0 : (v / dv) * 100;
+    const over = key !== "fiber_g" && pct > 100;
+    return `<div class="limit"><div class="row"><strong>${label}</strong><span>${v === null ? "–" : `${fmt(v)} ${unitOf(key)} of ${fmt(dv)} (${fmt(pct)}%)`}</span></div>
+      <div class="meter${over ? " over" : ""}"><i style="width:${Math.min(pct, 100)}%"></i></div>
+      <div class="row"><span>${note}</span></div></div>`;
+  };
+  $("face-limits").innerHTML = `
+    <h2>Limits and targets</h2>
+    <p class="sub-title">Average per logged day against the FDA Daily Value</p>
+    ${limit("fiber_g", "Fiber", "A target: more is better")}
+    ${limit("sat_fat_g", "Saturated fat", "A limit: stay under")}
+    ${limit("sodium_mg", "Sodium", "A limit: stay under")}
+    <div class="limit"><div class="row"><strong>Total sugars</strong><span>${n ? fmt(avg.sugar_g) + " g" : "–"}</span></div>
+      <div class="row"><span>No Daily Value exists for total sugars, only for added sugars, which Calor doesn't track</span></div></div>
+    <p class="fine">Daily Values are the FDA's reference amounts for a 2,000 kcal diet; your own needs may differ.</p>`;
+
+  // Water (top face)
+  $("face-water").innerHTML = `
+    <h2>Water</h2>
+    <p class="sub-title">Last ${span}, from drinks and food</p>
+    <div class="big">${n ? fmt(avg.water_ml) : "–"}<small style="font-size:1rem;font-weight:500;margin-left:6px">ml per logged day</small></div>
+    <dl class="stat-list" style="margin-top:1rem">
+      <dt>Most</dt><dd>${has(st.max.water_ml) ? fmt(st.max.water_ml) + " ml " : "– "}${dateBtn(s.max_day.water_ml)}</dd>
+      <dt>Least</dt><dd>${has(st.min.water_ml) ? fmt(st.min.water_ml) + " ml " : "– "}${dateBtn(s.min_day.water_ml)}</dd>
+      <dt>Total</dt><dd>${n ? fmt(st.sum.water_ml / 1000, 1) + " L" : "–"}</dd>
+    </dl>`;
+
+  // Engine (bottom face)
+  const treeDays = state.treeDays || s.days;
+  const levels = Math.ceil(Math.log2(Math.max(2, treeDays)));
+  $("face-engine").innerHTML = `
+    <h2>Under the hood</h2>
+    <p class="sub-title">How the server answered this cube</p>
+    <div class="big">${s.elapsed_ns !== undefined ? fmt(s.elapsed_ns / 1000, 1) : "–"}<small style="font-size:1rem;font-weight:500;margin-left:6px">µs on the server</small></div>
+    <dl class="stat-list" style="margin-top:1rem">
+      <dt>Days in the range</dt><dd>${fmt(s.days)}</dd>
+      <dt>Days with entries</dt><dd>${fmt(n)}</dd>
+      <dt>Days in the segment tree</dt><dd>${fmt(treeDays)}</dd>
+      <dt>Tree nodes merged, at most</dt><dd>${fmt(2 * levels)}</dd>
+    </dl>
+    <p class="fine">One range query gives the sum, minimum, maximum and count for all 9 nutrients; the highest and lowest days come from a descent of the same tree. Both take O(log n).</p>`;
+}
+
+const cube = {
+  yaw: 0, pitch: 0, face: 0,
+  sideOf: (yaw) => ((yaw % 4) + 4) % 4,
+  show(face, { focus = false } = {}) {
+    if (face <= 3) {
+      if (this.pitch !== 0) this.yaw = Math.round(this.yaw / 4) * 4 + face;
+      else { let d = face - this.sideOf(this.yaw); if (d > 2) d -= 4; if (d < -2) d += 4; this.yaw += d; }
+      this.pitch = 0;
+    } else {
+      this.yaw = Math.round(this.yaw / 4) * 4;
+      this.pitch = face === 4 ? -1 : 1;
+    }
+    this.face = face;
+    this.apply();
+    if (focus) $(`tab-${face}`).focus();
+  },
+  turn(dx, dy) {
+    if (dy) { const p = Math.max(-1, Math.min(1, this.pitch + dy)); if (p === 0) this.show(this.sideOf(Math.round(this.yaw / 4) * 4)); else this.show(p < 0 ? 4 : 5); return; }
+    if (this.pitch !== 0) { this.show(0); return; }
+    this.yaw += dx; this.show(this.sideOf(this.yaw));
+  },
+  apply(liveX = 0, liveY = 0) {
+    const el = $("cube");
+    const yawDeg = -90 * this.yaw + liveX, pitchDeg = 90 * this.pitch + liveY;
+    el.style.setProperty("--yaw", `${yawDeg}deg`);
+    el.style.setProperty("--pitch", `${pitchDeg}deg`);
+    // Light from the upper left: faces turned away from the viewer darken.
+    for (const f of document.querySelectorAll("#cube .face")) {
+      const i = Number(f.dataset.face);
+      let facing;
+      if (i <= 3) facing = Math.cos(((yawDeg + 90 * i) * Math.PI) / 180) * Math.cos((pitchDeg * Math.PI) / 180);
+      else facing = Math.sin(((i === 4 ? -pitchDeg : pitchDeg) * Math.PI) / 180);
+      f.style.setProperty("--shade", (0.45 + 0.55 * Math.max(0, facing)).toFixed(3));
+      f.style.setProperty("--sheen", `${Math.round(yawDeg * 0.6)}px`);
+      const on = i === this.face;
+      f.toggleAttribute("inert", !on);
+      f.setAttribute("aria-hidden", on ? "false" : "true");
+    }
+    for (const t of document.querySelectorAll(".cube-tabs button")) {
+      const on = Number(t.dataset.face) === this.face;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+    }
+  },
+};
+
+function sizeCube() {
+  const block = document.querySelector(".cube-block");
+  const w = Math.min(480, block.clientWidth);
+  block.style.setProperty("--w", `${w}px`);
+  block.style.setProperty("--h", `${w < 420 ? 700 : 640}px`);
+}
+
+function setupCube() {
+  sizeCube();
+  window.addEventListener("resize", sizeCube);
+  cube.apply();
+  const stage = $("cube-stage");
+  const tabs = $("cube-stage").parentElement.querySelector(".cube-tabs");
+  tabs.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) cube.show(Number(b.dataset.face)); });
+  tabs.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) { e.preventDefault(); cube.show((cube.face + step + 6) % 6, { focus: true }); }
+  });
+  stage.addEventListener("keydown", (e) => {
+    const m = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (m) { e.preventDefault(); cube.turn(m[0], m[1]); }
+  });
+  stage.addEventListener("click", (e) => {
+    const b = e.target.closest("button.date");
+    if (b) { setDay(b.dataset.date); $("day-title").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
+  // Drag or swipe: the cube follows the pointer, then snaps to the nearest face.
+  let start = null;
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button, a, input, select")) return;
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!start.moved && Math.hypot(dx, dy) < 6) return;
+    if (!start.moved) { start.moved = true; stage.setPointerCapture(e.pointerId); stage.classList.add("dragging"); start.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; }
+    if (start.axis === "x") cube.apply(dx * 0.35, 0);
+    else cube.apply(0, -dy * 0.35);
+  });
+  const end = (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y, axis = start.axis, moved = start.moved;
+    start = null;
+    stage.classList.remove("dragging");
+    if (!moved) return;
+    if (axis === "x" && Math.abs(dx) > 40) cube.turn(dx < 0 ? 1 : -1, 0);
+    else if (axis === "y" && Math.abs(dy) > 40) cube.turn(0, dy < 0 ? 1 : -1);
+    else cube.apply();
+  };
+  stage.addEventListener("pointerup", end);
+  stage.addEventListener("pointercancel", end);
 }
 
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -511,6 +695,7 @@ function renderMacros(buckets) {
 
 async function loadEngineInfo() {
   const m = await api("/api/meta");
+  state.treeDays = m.tree.days;
   $("engine-info").textContent =
     `The segment tree indexes ${fmt(m.tree.days)} days from ${pretty(m.tree.first_day, { month: "short", day: "numeric", year: "numeric" })} in ${fmt(m.tree.memory_bytes / 1024)} KB. ${m.foods} saved ${m.foods === 1 ? "food" : "foods"}.`;
   return m;
@@ -527,6 +712,7 @@ function refreshAfterWrite() {
 async function boot() {
   const meta = await loadEngineInfo();
   state.nutrients = meta.nutrients;
+  setupCube();
   buildNutrientFields();
 
   const pick = $("nutrient-pick");

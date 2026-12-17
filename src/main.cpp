@@ -347,7 +347,10 @@ int main(int argc, char** argv) {
 
     // ---- Analytics (segment tree) ----
     svr.Get("/api/stats", [&](const httplib::Request& req, httplib::Response& res) {
-        const auto s = tracker.stats(toDay(required(req, "from"), "from"), toDay(required(req, "to"), "to"));
+        const std::int64_t from = toDay(required(req, "from"), "from"), to = toDay(required(req, "to"), "to");
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto s = tracker.stats(from, to);
+        const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
         std::string best = "{", worst = "{";
         for (std::size_t j = 0; j < kNumNutrients; ++j) {
             const std::string k = (j ? "," : "") + jstr(kNutrients[j].key) + ":";
@@ -356,7 +359,7 @@ int main(int argc, char** argv) {
         }
         sendJson(res, "{\"from\":" + jstr(formatDate(s.from)) + ",\"to\":" + jstr(formatDate(s.to)) +
                           ",\"days\":" + std::to_string(s.to - s.from + 1) + ",\"stats\":" + jstats(s.stats) +
-                          ",\"max_day\":" + best + "},\"min_day\":" + worst + "}}");
+                          ",\"max_day\":" + best + "},\"min_day\":" + worst + "},\"elapsed_ns\":" + std::to_string(ns) + "}");
     });
 
     svr.Get("/api/series", [&](const httplib::Request& req, httplib::Response& res) {
